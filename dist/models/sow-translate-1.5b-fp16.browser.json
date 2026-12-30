@@ -1,0 +1,35 @@
+{
+  "id": "sow-translate-1.5b-fp16",
+  "label": "SoW Translate 1.5B (ONNX fp16)",
+  "kind": "translation",
+  "runtime": ["webgpu"],
+  "engine": "onnxruntime-web",
+  "assets": [
+    {
+      "name": "config.json",
+      "url": "https://huggingface.co/tritueviet/sow-translate-1.5b-onnx/resolve/main/fp16/config.json",
+      "bytes": 756
+    },
+    {
+      "name": "vocab.bin",
+      "url": "https://huggingface.co/tritueviet/sow-translate-1.5b-onnx/resolve/main/vocab.bin",
+      "bytes": 504434
+    },
+    {
+      "name": "model.onnx",
+      "url": "https://huggingface.co/tritueviet/sow-translate-1.5b-onnx/resolve/main/fp16/model.onnx",
+      "bytes": 14262864
+    },
+    {
+      "name": "model.onnx.data",
+      "url": "https://huggingface.co/tritueviet/sow-translate-1.5b-onnx/resolve/main/fp16/model.onnx.data",
+      "bytes": 3040870400
+    }
+  ],
+  "entrypoints": {
+    "model": "model.onnx",
+    "modelExternalData": "model.onnx.data",
+    "config": "config.json",
+    "vocab": "vocab.bin"
+  }
+}

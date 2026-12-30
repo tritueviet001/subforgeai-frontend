@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="origin-trial"
+      content=""
+    />
+    <meta
+      name="description"
+      content="SubForgeAI is a free AI workspace for automatic subtitles, subtitle translation and video dubbing with selectable male and female voices or your own cloned voice, rendered in the browser."
+    />
+    <meta
+      name="keywords"
+      content="free subtitle generator, AI subtitle translator, video dubbing tool, auto captions, subtitle editor, translate video, choose dubbing voice, male and female AI voice, custom voice cloning, lồng tiếng AI, chọn giọng đọc, SubForgeAI"
+    />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="SubForgeAI - Free AI Subtitle Translator and Video Dubbing Tool" />
+    <meta
+      property="og:description"
+      content="Create subtitles, translate captions, generate dubbed audio and render videos with a free browser-based AI workspace."
+    />
+    <meta property="og:image" content="/subforge-icon.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#11110f" />
+    <link rel="icon" type="image/svg+xml" href="/subforge-icon.svg" />
+    <link rel="apple-touch-icon" href="/subforge-icon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/commissioner-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/bricolage-grotesque-latin.woff2" crossorigin />
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <title>SubForgeAI - Free AI Subtitle Translator and Video Dubbing Tool</title>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-39B1SSRGS8"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-39B1SSRGS8');
+    </script>
+    <script>
+      // Resolve the colour scheme before first paint so there is no theme flash.
+      (function () {
+        try {
+          var stored = localStorage.getItem('subforgeai-theme');
+          var mode =
+            stored === 'light' || stored === 'dark'
+              ? stored
+              : window.matchMedia('(prefers-color-scheme: light)').matches
+                ? 'light'
+                : 'dark';
+          document.documentElement.dataset.theme = mode;
+          document.documentElement.style.colorScheme = mode;
+          document
+            .querySelector('meta[name="theme-color"]')
+            .setAttribute('content', mode === 'light' ? '#f4f1e6' : '#0a0c0a');
+        } catch (error) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-BMKqis92.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Bf9SvZ1E.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

@@ -1,0 +1,70 @@
+{
+  "id": "omnivoice",
+  "label": "OmniVoice WebGPU",
+  "kind": "tts",
+  "runtime": ["webgpu"],
+  "engine": "onnxruntime-web",
+  "generationDefaults": {
+    "numStep": 16,
+    "guidanceScale": 2.0,
+    "tShift": 0.1,
+    "layerPenaltyFactor": 5.0,
+    "positionTemperature": 1.0,
+    "classTemperature": 0.0
+  },
+  "sampleRate": 24000,
+  "frameRate": 25,
+  "numAudioCodebooks": 8,
+  "audioVocabSize": 1025,
+  "audioMaskId": 1024,
+  "padTokenId": 151643,
+  "assets": [
+    {
+      "name": "audio_decoder.onnx",
+      "url": "https://huggingface.co/tritueviet/omnivoice-webgpu-assets/resolve/main/audio_decoder.onnx",
+      "bytes": 86505304
+    },
+    {
+      "name": "audio_encoder.onnx",
+      "url": "https://huggingface.co/tritueviet/omnivoice-webgpu-assets/resolve/main/audio_encoder.onnx",
+      "bytes": 654425593
+    },
+    {
+      "name": "omnivoice_step.onnx",
+      "url": "https://huggingface.co/tritueviet/omnivoice-webgpu-assets/resolve/main/omnivoice_step.onnx",
+      "bytes": 1468045
+    },
+    {
+      "name": "omnivoice_step.data",
+      "url": "https://huggingface.co/tritueviet/omnivoice-webgpu-assets/resolve/main/omnivoice_step.data",
+      "bytes": 2450280448
+    },
+    {
+      "name": "tokenizer/chat_template.jinja",
+      "url": "https://huggingface.co/tritueviet/omnivoice-webgpu-assets/resolve/main/tokenizer/chat_template.jinja",
+      "bytes": 4168
+    },
+    {
+      "name": "tokenizer/config.json",
+      "url": "https://huggingface.co/tritueviet/omnivoice-webgpu-assets/resolve/main/tokenizer/config.json",
+      "bytes": 2238
+    },
+    {
+      "name": "tokenizer/tokenizer.json",
+      "url": "https://huggingface.co/tritueviet/omnivoice-webgpu-assets/resolve/main/tokenizer/tokenizer.json",
+      "bytes": 11423986
+    },
+    {
+      "name": "tokenizer/tokenizer_config.json",
+      "url": "https://huggingface.co/tritueviet/omnivoice-webgpu-assets/resolve/main/tokenizer/tokenizer_config.json",
+      "bytes": 533
+    }
+  ],
+  "entrypoints": {
+    "step": "omnivoice_step.onnx",
+    "stepExternalData": "omnivoice_step.data",
+    "audioDecoder": "audio_decoder.onnx",
+    "audioEncoder": "audio_encoder.onnx",
+    "tokenizer": "tokenizer"
+  }
+}

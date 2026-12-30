@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="SubForgeAI">
+  <defs>
+    <linearGradient id="mark" x1="96" y1="80" x2="420" y2="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8ce0b5"/>
+      <stop offset="0.54" stop-color="#d6a84f"/>
+      <stop offset="1" stop-color="#fff3d8"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.55 0 0 0 0 0.88 0 0 0 0 0.71 0 0 0 0.55 0"/>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="#11110f"/>
+  <path d="M96 150c0-34 28-62 62-62h196c34 0 62 28 62 62v212c0 34-28 62-62 62H158c-34 0-62-28-62-62V150Z" fill="#171b18" stroke="url(#mark)" stroke-width="18"/>
+  <path d="M168 318c28 24 66 36 111 36 52 0 82-19 82-52 0-29-21-43-76-52l-39-7c-58-10-88-36-88-78 0-50 45-83 114-83 45 0 84 12 115 35l-30 48c-24-16-53-25-84-25-37 0-59 14-59 38 0 23 19 35 65 43l43 8c64 11 96 39 96 84 0 56-49 92-126 92-61 0-111-17-148-50l24-35Z" fill="url(#mark)" filter="url(#glow)"/>
+  <path d="M145 284h222M145 326h146" stroke="#8ce0b5" stroke-width="18" stroke-linecap="round" opacity="0.9"/>
+</svg>

@@ -1,0 +1,53 @@
+{
+  "id": "sherpa-qwen3-asr",
+  "label": "Sherpa Qwen3 ASR Browser",
+  "kind": "asr",
+  "runtime": ["webgpu", "wasm"],
+  "engine": "sherpa-onnx-wasm",
+  "modelFamily": "qwen3_asr",
+  "runtimeAssets": {
+    "js": "sherpa-onnx npm package via Vite raw import",
+    "wasm": "sherpa-onnx npm package via Vite asset import"
+  },
+  "assets": [
+    {
+      "name": "conv_frontend.onnx",
+      "url": "https://huggingface.co/tritueviet/sherpa-onnx-qwen3-asr-0.6B-int8/resolve/main/conv_frontend.onnx",
+      "bytes": 44148281
+    },
+    {
+      "name": "encoder.int8.onnx",
+      "url": "https://huggingface.co/tritueviet/sherpa-onnx-qwen3-asr-0.6B-int8/resolve/main/encoder.int8.onnx",
+      "bytes": 182491662
+    },
+    {
+      "name": "decoder.int8.onnx",
+      "url": "https://huggingface.co/tritueviet/sherpa-onnx-qwen3-asr-0.6B-int8/resolve/main/decoder.int8.onnx",
+      "bytes": 755914231
+    },
+    {
+      "name": "tokenizer/merges.txt",
+      "url": "https://huggingface.co/tritueviet/sherpa-onnx-qwen3-asr-0.6B-int8/resolve/main/tokenizer/merges.txt"
+    },
+    {
+      "name": "tokenizer/tokenizer_config.json",
+      "url": "https://huggingface.co/tritueviet/sherpa-onnx-qwen3-asr-0.6B-int8/resolve/main/tokenizer/tokenizer_config.json"
+    },
+    {
+      "name": "tokenizer/vocab.json",
+      "url": "https://huggingface.co/tritueviet/sherpa-onnx-qwen3-asr-0.6B-int8/resolve/main/tokenizer/vocab.json"
+    },
+    {
+      "name": "silero_vad.onnx",
+      "url": "https://huggingface.co/tritueviet/silero-vad-onnx/resolve/main/silero_vad.onnx",
+      "bytes": 1807522
+    }
+  ],
+  "entrypoints": {
+    "conv_frontend": "conv_frontend.onnx",
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "tokenizer": "tokenizer",
+    "vad": "silero_vad.onnx"
+  }
+}

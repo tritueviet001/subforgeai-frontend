@@ -1,0 +1,81 @@
+{
+  "id": "supertonic-v3",
+  "label": "Supertonic v3 Browser",
+  "kind": "tts",
+  "runtime": ["webgpu", "wasm"],
+  "assets": [
+    {
+      "name": "onnx/duration_predictor.onnx",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/onnx/duration_predictor.onnx"
+    },
+    {
+      "name": "onnx/text_encoder.onnx",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/onnx/text_encoder.onnx"
+    },
+    {
+      "name": "onnx/tts.json",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/onnx/tts.json"
+    },
+    {
+      "name": "onnx/unicode_indexer.json",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/onnx/unicode_indexer.json"
+    },
+    {
+      "name": "onnx/vector_estimator.onnx",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/onnx/vector_estimator.onnx"
+    },
+    {
+      "name": "onnx/vocoder.onnx",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/onnx/vocoder.onnx"
+    },
+    {
+      "name": "voice_styles/F1.json",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/voice_styles/F1.json"
+    },
+    {
+      "name": "voice_styles/F2.json",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/voice_styles/F2.json"
+    },
+    {
+      "name": "voice_styles/F3.json",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/voice_styles/F3.json"
+    },
+    {
+      "name": "voice_styles/F4.json",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/voice_styles/F4.json"
+    },
+    {
+      "name": "voice_styles/F5.json",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/voice_styles/F5.json"
+    },
+    {
+      "name": "voice_styles/M1.json",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/voice_styles/M1.json"
+    },
+    {
+      "name": "voice_styles/M2.json",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/voice_styles/M2.json"
+    },
+    {
+      "name": "voice_styles/M3.json",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/voice_styles/M3.json"
+    },
+    {
+      "name": "voice_styles/M4.json",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/voice_styles/M4.json"
+    },
+    {
+      "name": "voice_styles/M5.json",
+      "url": "https://huggingface.co/tritueviet/supertonic-3-onnx/resolve/main/voice_styles/M5.json"
+    }
+  ],
+  "entrypoints": {
+    "duration_predictor": "onnx/duration_predictor.onnx",
+    "text_encoder": "onnx/text_encoder.onnx",
+    "vector_estimator": "onnx/vector_estimator.onnx",
+    "vocoder": "onnx/vocoder.onnx",
+    "config": "onnx/tts.json",
+    "unicode_indexer": "onnx/unicode_indexer.json",
+    "voice_styles": "voice_styles"
+  }
+}

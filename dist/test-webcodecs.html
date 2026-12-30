@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebCodecs Video Render Diagnostic</title>
+<style>
+* { box-sizing: border-box; }
+body { font-family: monospace; margin: 16px; background: #111; color: #ddd; font-size: 13px; }
+h1 { color: #ffc965; }
+.section { margin: 12px 0; padding: 12px; border: 1px solid #444; border-radius: 6px; }
+.section h3 { margin: 0 0 8px; color: #ffc965; font-size: 14px; }
+.log { white-space: pre-wrap; font-size: 12px; max-height: 250px; overflow: auto; background: #1a1a1a; padding: 8px; border-radius: 4px; margin: 8px 0; }
+.pass { color: #8ce0b5; }
+.fail { color: #e06060; }
+.warn { color: #e7bd76; }
+button { padding: 6px 14px; margin: 4px; font-size: 13px; cursor: pointer; background: #d6a84f; color: #111; border: none; border-radius: 4px; font-family: monospace; }
+button:disabled { opacity: 0.4; cursor: default; }
+canvas { max-width: 360px; border: 1px solid #555; margin: 4px; background: #000; }
+</style>
+</head>
+<body>
+<h1>WebCodecs Video Render Diagnostic</h1>
+<p>Click each button to test a step. Check results below each section.</p>
+
+<div class="section">
+<h3>1. Browser Capabilities</h3>
+<div id="caps" class="log"></div>
+</div>
+
+<div class="section">
+<h3>2. VideoEncoder Codec Support</h3>
+<div id="codecSupport" class="log"></div>
+<button id="btn2">Test Codecs</button>
+</div>
+
+<div class="section">
+<h3>3. Canvas Visual + Readback Diagnostic</h3>
+<p>Check: Can you see RED/GREEN/BLUE/YELLOW rectangles below?</p>
+<canvas id="visualCanvas" width="320" height="240" style="background:#333;max-width:320px;border:2px solid #fc0;display:block;margin:4px 0;"></canvas>
+<canvas id="visualCanvas2" width="320" height="240" style="background:#333;max-width:320px;border:2px solid #0cf;display:block;margin:4px 0;"></canvas>
+<div id="canvasTest" class="log"></div>
+<button id="btn3">Run Canvas Test</button>
+</div>
+
+<div class="section">
+<h3>3e. CRITICAL: convertToBlob → VideoFrame Bypass</h3>
+<p>If all getImageData returns zeros but convertToBlob works, this tests the bypass path.</p>
+<div id="canvasTest2" class="log"></div>
+<button id="btn3b">Run Bypass Test</button>
+</div>
+
+<div class="section">
+<h3>4. Full Encode → Download MP4</h3>
+<p>Download and play externally to verify video has color content.</p>
+<div id="roundTrip" class="log"></div>
+<button id="btn4">Run Round-Trip</button>
+</div>
+
+<div class="section">
+<h3>5. Upload Real Video</h3>
+<div id="realVideo" class="log"></div>
+<button id="btn5">Choose Video File</button>
+<input type="file" id="file5" accept="video/*" style="display:none">
+</div>
+
+<script>
+function L(id) { return document.getElementById(id); }
+function log(id, msg, cls) {
+  var el = L(id);
+  var s = document.createElement('span');
+  s.textContent = msg + '\n';
+  if (cls) s.className = cls;
+  el.appendChild(s);
+  el.scrollTop = el.scrollHeight;
+}
+
+// === 1. Caps ===
+(function() {
+  var el = L('caps');
+  var items = [
+    ['VideoEncoder', typeof VideoEncoder !== 'undefined'],
+    ['VideoDecoder', typeof VideoDecoder !== 'undefined'],
+    ['OffscreenCanvas', typeof OffscreenCanvas !== 'undefined'],
+    ['createImageBitmap', typeof createImageBitmap !== 'undefined'],
+    ['WebGPU', !!navigator.gpu],
+  ];
+  for (var i = 0; i < items.length; i++) {
+    log('caps', (items[i][1] ? '✓' : '✗') + ' ' + items[i][0], items[i][1] ? 'pass' : 'fail');
+  }
+})();
+
+// === 2. Codec Support ===
+L('btn2').addEventListener('click', async function() {
+  var el = L('codecSupport');
+  el.textContent = '';
+  var codecList = [
+    'avc1.640033','avc1.640028','avc1.4d4028','avc1.42e01f',
+    'avc1.4d401f','avc1.42e01e','avc3.640033','avc3.640028',
+    'avc3.4d4028','avc3.42e01f',
+    'vp09.00.10.08','vp09.00.20.08','vp09.00.00.08','vp8'
+  ];
+  log('codecSupport', 'Testing codecs at 1280x720...');
+  var sizes = [{w:1280,h:720},{w:640,h:360}];
+  for (var si = 0; si < sizes.length; si++) {
+    var sz = sizes[si];
+    log('codecSupport', '\n--- ' + sz.w + 'x' + sz.h + ' ---');
+    for (var ci = 0; ci < codecList.length; ci++) {
+      var codec = codecList[ci];
+      var isAvc = codec.indexOf('avc') === 0 || codec.indexOf('avc') === 0;
+      var configs = isAvc ? [
+        {codec:codec,width:sz.w,height:sz.h,bitrate:5e6,framerate:30,latencyMode:'quality',hardwareAcceleration:'prefer-hardware',avc:{format:'avc'}},
+        {codec:codec,width:sz.w,height:sz.h,bitrate:5e6,framerate:30,hardwareAcceleration:'no-preference',avc:{format:'avc'}},
+        {codec:codec,width:sz.w,height:sz.h,bitrate:5e6,framerate:30,avc:{format:'avc'}},
+      ] : [
+        {codec:codec,width:sz.w,height:sz.h,bitrate:5e6,framerate:30,latencyMode:'quality',hardwareAcceleration:'prefer-hardware'},
+        {codec:codec,width:sz.w,height:sz.h,bitrate:5e6,framerate:30,hardwareAcceleration:'no-preference'},
+        {codec:codec,width:sz.w,height:sz.h,bitrate:5e6,framerate:30},
+      ];
+      var found = false;
+      for (var vi = 0; vi < configs.length; vi++) {
+        try {
+          var r = await VideoEncoder.isConfigSupported(configs[vi]);
+          if (r.supported) {
+            var label = configs[vi].latencyMode ? configs[vi].latencyMode : 'default';
+            var hw = configs[vi].hardwareAcceleration || 'default';
+            var cfgKeys = r.config ? Object.keys(r.config).join(',') : 'none';
+            log('codecSupport', '  ✓ ' + codec + ' [' + label + ',hw:' + hw + '] => config: ' + cfgKeys, 'pass');
+            found = true;
+            break;
+          }
+        } catch(e) {}
+      }
+      if (!found) log('codecSupport', '  ✗ ' + codec, 'fail');
+    }
+  }
+});
+
+// === 3. Canvas Visual + Readback Diagnostic ===
+L('btn3').addEventListener('click', async function() {
+  var el = L('canvasTest');
+  el.textContent = '';
+  try {
+    var W = 320, H = 240;
+
+    // 3a. Draw visible pattern on PAGE canvas (look at it with your eyes!)
+    log('canvasTest', '--- 3a. Visible DOM Canvas (LOOK AT THE YELLOW BOX ABOVE) ---');
+    var vc = L('visualCanvas');
+    var vcCtx = vc.getContext('2d', { alpha: false });
+    vcCtx.fillStyle = '#ff0000'; vcCtx.fillRect(0, 0, W/2, H/2);
+    vcCtx.fillStyle = '#00ff00'; vcCtx.fillRect(W/2, 0, W/2, H/2);
+    vcCtx.fillStyle = '#0000ff'; vcCtx.fillRect(0, H/2, W/2, H/2);
+    vcCtx.fillStyle = '#ffff00'; vcCtx.fillRect(W/2, H/2, W/2, H/2);
+    vcCtx.fillStyle = '#ffffff'; vcCtx.font = 'bold 20px sans-serif'; vcCtx.textAlign = 'center'; vcCtx.textBaseline = 'middle';
+    vcCtx.fillText('VISIBLE TEST', W/2, H/2);
+    var vcPx = vcCtx.getImageData(W/2, H/2, 1, 1).data;
+    log('canvasTest', 'getImageData center: rgba(' + vcPx[0] + ',' + vcPx[1] + ',' + vcPx[2] + ',' + vcPx[3] + ')');
+    log('canvasTest', '>>> Do you see RED/GREEN/BLUE/YELLOW in the yellow-bordered box above? If YES, rendering works but getImageData is broken. If NO, Canvas 2D is broken.', vcPx[3] === 0 ? 'warn' : 'pass');
+
+    // 3b. putImageData test: write known pixels, then read back
+    log('canvasTest', '--- 3b. putImageData known pixels ---');
+    var putC = document.createElement('canvas'); putC.width = W; putC.height = H;
+    var putCtx = putC.getContext('2d', { alpha: false });
+    var imgData = putCtx.createImageData(W, H);
+    for (var py = 0; py < H; py++) { for (var px = 0; px < W; px++) { var idx = (py * W + px) * 4; imgData.data[idx] = 255; imgData.data[idx+1] = 0; imgData.data[idx+2] = 0; imgData.data[idx+3] = 255; } }
+    putCtx.putImageData(imgData, 0, 0);
+    var putPx = putCtx.getImageData(W/2, H/2, 1, 1).data;
+    log('canvasTest', 'putImageData readback: rgba(' + putPx[0] + ',' + putPx[1] + ',' + putPx[2] + ',' + putPx[3] + ')', putPx[0] > 200 ? 'pass' : 'fail');
+
+    // 3c. OffscreenCanvas → convertToBlob → Image → visible display
+    log('canvasTest', '--- 3c. OffscreenCanvas → convertToBlob → display ---');
+    var oscC = new OffscreenCanvas(W, H);
+    var oscCtx = oscC.getContext('2d', { alpha: false });
+    oscCtx.fillStyle = '#ff0000'; oscCtx.fillRect(0, 0, W, H);
+    oscCtx.fillStyle = '#00ffff'; oscCtx.font = 'bold 24px sans-serif'; oscCtx.textAlign = 'center'; oscCtx.textBaseline = 'middle';
+    oscCtx.fillText('OFFSCREEN', W/2, H/2);
+    try {
+      var blob = await oscC.convertToBlob({ type: 'image/png' });
+      log('canvasTest', 'Blob size: ' + blob.size + ' bytes (expect >100 for colored, ~300 for black)', blob.size > 500 ? 'pass' : 'warn');
+      var imgUrl = URL.createObjectURL(blob);
+      var img = new Image();
+      img.onload = function() {
+        var vc2 = L('visualCanvas2');
+        var vc2Ctx = vc2.getContext('2d', { alpha: false });
+        vc2Ctx.drawImage(img, 0, 0);
+        var vc2Px = vc2Ctx.getImageData(W/2, H/2, 1, 1).data;
+        log('canvasTest', 'Image→Canvas readback: rgba(' + vc2Px[0] + ',' + vc2Px[1] + ',' + vc2Px[2] + ',' + vc2Px[3] + ')');
+        log('canvasTest', '>>> Check the CYAN-bordered box above - do you see "OFFSCREEN" text on red background?', vc2Px[3] === 0 ? 'warn' : 'pass');
+        URL.revokeObjectURL(imgUrl);
+      };
+      img.src = imgUrl;
+    } catch(e) {
+      log('canvasTest', 'convertToBlob failed: ' + e.message, 'fail');
+    }
+
+    // 3d. putImageData → VideoFrame → encode → check size
+    log('canvasTest', '--- 3d. putImageData → VideoFrame → encode size check ---');
+    var encC = new OffscreenCanvas(W, H);
+    var encCtx = encC.getContext('2d', { alpha: false });
+    var solidRed = encCtx.createImageData(W, H);
+    for (var ry = 0; ry < H; ry++) { for (var rx = 0; rx < W; rx++) { var ri = (ry * W + rx) * 4; solidRed.data[ri] = 255; solidRed.data[ri+1] = 0; solidRed.data[ri+2] = 0; solidRed.data[ri+3] = 255; } }
+    encCtx.putImageData(solidRed, 0, 0);
+    try {
+      var vfEnc = new VideoFrame(encC, { timestamp: 0, duration: 33333 });
+      log('canvasTest', 'VideoFrame from putImageData canvas: format=' + vfEnc.format + ' ' + vfEnc.codedWidth + 'x' + vfEnc.codedHeight, 'pass');
+      var encCfg = null;
+      for (var cc of ['avc1.640028', 'avc1.42e01f', 'vp8']) {
+        var cfg = { codec: cc, width: W, height: H, bitrate: 2e6, framerate: 30 };
+        if (cc.startsWith('avc1')) cfg.avc = { format: 'avc' };
+        try { var sr = await VideoEncoder.isConfigSupported(cfg); if (sr.supported) { encCfg = Object.assign({}, cfg, sr.config || {}); if (cc.startsWith('avc1') && !encCfg.avc) encCfg.avc = { format: 'avc' }; break; } } catch(e) {}
+      }
+      if (encCfg) {
+        var putChunk = null, putErr = null;
+        var putEnc = new VideoEncoder({ output: function(c) { if (!putChunk) putChunk = new Uint8Array(c.byteLength); c.copyTo(putChunk); }, error: function(e) { putErr = e; } });
+        putEnc.configure(encCfg);
+        putEnc.encode(vfEnc, { keyFrame: true });
+        await putEnc.flush(); putEnc.close();
+        vfEnc.close();
+        if (putErr) { log('canvasTest', 'Encode error: ' + putErr.message, 'fail'); }
+        else if (!putChunk) { log('canvasTest', 'No output!', 'fail'); }
+        else {
+          var nullCount = 0; for (var ni = 0; ni < putChunk.length; ni++) { if (putChunk[ni] === 0) nullCount++; }
+          log('canvasTest', 'putImageData→encode: ' + putChunk.length + ' bytes, null ratio ' + (nullCount/putChunk.length*100).toFixed(1) + '%', putChunk.length > 400 ? 'pass' : 'warn');
+          log('canvasTest', '>>> If putImageData encode is >400 bytes but fillRect encode is ~247 bytes, canvas fillRect rendering is broken but putImageData works.', '');
+        }
+      } else { log('canvasTest', 'No codec', 'fail'); }
+    } catch(e4) {
+      log('canvasTest', 'putImageData→VideoFrame failed: ' + e4.message, 'fail');
+    }
+
+  } catch(e) {
+    log('canvasTest', 'FAILED: ' + e.message + '\n' + e.stack, 'fail');
+  }
+});
+
+// === 3e. CRITICAL: convertToBlob → VideoFrame bypass test ===
+L('btn3b') && L('btn3b').addEventListener('click', async function() {
+  var el = L('canvasTest2');
+  el.textContent = '';
+  var W = 320, H = 240;
+  try {
+    // Step 1: Draw to OffscreenCanvas
+    var c = new OffscreenCanvas(W, H);
+    var ctx = c.getContext('2d', { alpha: false });
+    ctx.fillStyle = '#ff0000'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#00ff00'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('BYPASS', W/2, H/2);
+
+    log('canvasTest2', 'Step 1: Drew red + green text on OffscreenCanvas');
+
+    // Step 2: convertToBlob → PNG
+    var blob = await c.convertToBlob({ type: 'image/png' });
+    log('canvasTest2', 'Step 2: convertToBlob: ' + blob.size + ' bytes', blob.size > 500 ? 'pass' : 'warn');
+
+    // Step 3: Create ImageBitmap from blob
+    var bm = await createImageBitmap(blob);
+    log('canvasTest2', 'Step 3: createImageBitmap from blob: ' + bm.width + 'x' + bm.height, 'pass');
+
+    // Step 4: Create VideoFrame from ImageBitmap (NOT from canvas!)
+    var vf = new VideoFrame(bm, { timestamp: 0, duration: 33333 });
+    log('canvasTest2', 'Step 4: VideoFrame(ImageBitmap): format=' + vf.format + ' ' + vf.codedWidth + 'x' + vf.codedHeight, 'pass');
+    bm.close();
+
+    // Step 5: Encode the VideoFrame
+    var encCfg = null;
+    for (var cc of ['avc1.640028','avc1.42e01f','vp8']) {
+      var cfg = { codec: cc, width: W, height: H, bitrate: 2e6, framerate: 30 };
+      if (cc.startsWith('avc1')) cfg.avc = { format: 'avc' };
+      try { var sr = await VideoEncoder.isConfigSupported(cfg); if (sr.supported) { encCfg = Object.assign({}, cfg, sr.config || {}); if (cc.startsWith('avc1') && !encCfg.avc) encCfg.avc = { format: 'avc' }; break; } } catch(e) {}
+    }
+    if (!encCfg) { log('canvasTest2', 'No codec!', 'fail'); return; }
+    log('canvasTest2', 'Step 5: Using codec ' + encCfg.codec);
+
+    var chunk = null;
+    var enc = new VideoEncoder({
+      output: function(c) { if (!chunk) { chunk = new Uint8Array(c.byteLength); c.copyTo(chunk); } },
+      error: function(e) { log('canvasTest2', 'Encode error: ' + e.message, 'fail'); }
+    });
+    enc.configure(encCfg);
+    enc.encode(vf, { keyFrame: true });
+    await enc.flush(); enc.close(); vf.close();
+
+    if (!chunk) { log('canvasTest2', 'No encoded output!', 'fail'); return; }
+    var nc = 0; for (var i = 0; i < chunk.length; i++) { if (chunk[i] === 0) nc++; }
+    log('canvasTest2', 'Step 6: Encoded ' + chunk.length + ' bytes, null ratio ' + (nc/chunk.length*100).toFixed(1) + '%', chunk.length > 400 ? 'pass' : 'fail');
+    log('canvasTest2', '>>> If size > 400 bytes, the convertToBlob→VideoFrame bypass WORKS!', '');
+
+    // Step 7: Also try putImageData path
+    log('canvasTest2', '--- putImageData → convertToBlob → VideoFrame ---');
+    var c2 = new OffscreenCanvas(W, H);
+    var ctx2 = c2.getContext('2d', { alpha: false });
+    var id2 = ctx2.createImageData(W, H);
+    for (var py2 = 0; py2 < H; py2++) {
+      for (var px2 = 0; px2 < W; px2++) {
+        var idx2 = (py2 * W + px2) * 4;
+        id2.data[idx2] = 0; id2.data[idx2+1] = 255; id2.data[idx2+2] = 255; id2.data[idx2+3] = 255;
+      }
+    }
+    ctx2.putImageData(id2, 0, 0);
+    var blob2 = await c2.convertToBlob({ type: 'image/png' });
+    log('canvasTest2', 'putImageData blob: ' + blob2.size + ' bytes', blob2.size > 500 ? 'pass' : 'warn');
+    var bm2 = await createImageBitmap(blob2);
+    var vf2 = new VideoFrame(bm2, { timestamp: 0, duration: 33333 });
+    bm2.close();
+    log('canvasTest2', 'VideoFrame from putImageData blob: format=' + vf2.format + ' ' + vf2.codedWidth + 'x' + vf2.codedHeight);
+
+    var chunk2 = null;
+    var enc2 = new VideoEncoder({
+      output: function(c2b) { if (!chunk2) { chunk2 = new Uint8Array(c2b.byteLength); c2b.copyTo(chunk2); } },
+      error: function(e) { log('canvasTest2', 'Encode error: ' + e.message, 'fail'); }
+    });
+    enc2.configure(encCfg);
+    enc2.encode(vf2, { keyFrame: true });
+    await enc2.flush(); enc2.close(); vf2.close();
+    if (chunk2) {
+      var nc2 = 0; for (var i2 = 0; i2 < chunk2.length; i2++) { if (chunk2[i2] === 0) nc2++; }
+      log('canvasTest2', 'putImageData→encode: ' + chunk2.length + ' bytes, null ratio ' + (nc2/chunk2.length*100).toFixed(1) + '%', chunk2.length > 400 ? 'pass' : 'fail');
+    }
+
+  } catch(e) {
+    log('canvasTest2', 'FAILED: ' + e.message + '\n' + e.stack, 'fail');
+  }
+});
+
+// === 4. Round-Trip with MP4 Download ===
+L('btn4').addEventListener('click', async function() {
+  var el = L('roundTrip');
+  el.textContent = '';
+  try {
+    var W = 320, H = 240, FPS = 30;
+    log('roundTrip', 'Finding supported codec...');
+    var encConfig = null;
+    var tryCodecs = [
+      {codec:'avc1.640028',avc:{format:'avc'}},
+      {codec:'avc1.42e01f',avc:{format:'avc'}},
+      {codec:'vp8'}
+    ];
+    for (var i = 0; i < tryCodecs.length && !encConfig; i++) {
+      var c = tryCodecs[i];
+      var bases = [
+        Object.assign({}, c, {width:W, height:H, bitrate:2e6, framerate:FPS}),
+        Object.assign({}, c, {width:W, height:H, bitrate:2e6, framerate:FPS, hardwareAcceleration:'no-preference'}),
+      ];
+      for (var j = 0; j < bases.length && !encConfig; j++) {
+        try {
+          var r = await VideoEncoder.isConfigSupported(bases[j]);
+          if (r.supported) { encConfig = Object.assign({}, bases[j], r.config || {}); if (c.avc && !encConfig.avc) encConfig.avc = c.avc; break; }
+        } catch(e) {}
+      }
+    }
+    if (!encConfig) { log('roundTrip', 'No supported codec!', 'fail'); return; }
+    log('roundTrip', 'Using: ' + encConfig.codec + (encConfig.avc ? ' avc=' + JSON.stringify(encConfig.avc) : ''), 'pass');
+
+    // Use Mediabunny to create a real MP4/WebM file
+    log('roundTrip', 'Loading Mediabunny...');
+    var OutputCls, Mp4OutputFormatCls, WebMOutputFormatCls, BufferTargetCls, EncodedVideoPacketSourceCls, EncodedPacketCls;
+    try {
+      var MediaModule = await import('https://cdn.jsdelivr.net/npm/mediabunny@1.46.0/dist/mediabunny.mjs');
+      OutputCls = MediaModule.Output;
+      Mp4OutputFormatCls = MediaModule.Mp4OutputFormat;
+      WebMOutputFormatCls = MediaModule.WebMOutputFormat;
+      BufferTargetCls = MediaModule.BufferTarget;
+      EncodedVideoPacketSourceCls = MediaModule.EncodedVideoPacketSource;
+      EncodedPacketCls = MediaModule.EncodedPacket;
+    } catch(e) {
+      log('roundTrip', 'Cannot load Mediabunny: ' + e.message, 'warn');
+    }
+
+    var isMp4 = /^avc/.test(encConfig.codec);
+    var target = BufferTargetCls ? new BufferTargetCls() : null;
+    var videoSource = EncodedVideoPacketSourceCls ? new EncodedVideoPacketSourceCls(isMp4 ? 'avc' : 'vp8') : null;
+    var output = OutputCls && target && videoSource ? new OutputCls({
+      target: target,
+      format: isMp4 ? new Mp4OutputFormatCls({ fastStart: false }) : new WebMOutputFormatCls()
+    }) : null;
+    var muxWrites = Promise.resolve();
+    if (output) {
+      output.addVideoTrack(videoSource, { frameRate: FPS, maximumPacketCount: 40 });
+      await output.start();
+    }
+
+    log('roundTrip', 'Encoding 30 colored frames...');
+    var chunks = [];
+    var encErr = null;
+    var encoder = new VideoEncoder({
+      output: function(chunk, meta) {
+        if (output) {
+          muxWrites = muxWrites.then(function() {
+            return videoSource.add(EncodedPacketCls.fromEncodedChunk(chunk), meta);
+          });
+        }
+        chunks.push({data: new Uint8Array(chunk.byteLength), type: chunk.type, ts: chunk.timestamp, dur: chunk.duration||0});
+        chunks[chunks.length-1].data.set(new Uint8Array(chunk.byteLength)); chunk.copyTo(chunks[chunks.length-1].data);
+      },
+      error: function(e) { encErr = e.message; }
+    });
+    encoder.configure(encConfig);
+
+    var src = new OffscreenCanvas(W, H);
+    var srcCtx = src.getContext('2d', { alpha: false });
+
+    // Draw test pattern using putImageData (bypasses any canvas rendering issues)
+    var solidData = srcCtx.createImageData(W, H);
+    for (var py = 0; py < H; py++) {
+      for (var px = 0; px < W; px++) {
+        var idx = (py * W + px) * 4;
+        var hue = (px / W) * 360;
+        // Simple HSL to RGB (full saturation, 50% lightness)
+        var h6 = hue / 60, c = 255, x = Math.round(c * (1 - Math.abs(h6 % 2 - 1)));
+        if (h6 < 1) { solidData.data[idx] = c; solidData.data[idx+1] = x; solidData.data[idx+2] = 0; }
+        else if (h6 < 2) { solidData.data[idx] = x; solidData.data[idx+1] = c; solidData.data[idx+2] = 0; }
+        else if (h6 < 3) { solidData.data[idx] = 0; solidData.data[idx+1] = c; solidData.data[idx+2] = x; }
+        else if (h6 < 4) { solidData.data[idx] = 0; solidData.data[idx+1] = x; solidData.data[idx+2] = c; }
+        else if (h6 < 5) { solidData.data[idx] = x; solidData.data[idx+1] = 0; solidData.data[idx+2] = c; }
+        else { solidData.data[idx] = c; solidData.data[idx+1] = 0; solidData.data[idx+2] = x; }
+        solidData.data[idx+3] = 255;
+      }
+    }
+
+    var NUM_FRAMES = 30;
+    for (var f = 0; f < NUM_FRAMES; f++) {
+      if (encErr) break;
+      // Use putImageData to write known pixel data (bypasses fillRect rendering)
+      srcCtx.putImageData(solidData, 0, 0);
+      // Add frame number overlay
+      srcCtx.fillStyle = '#000000';
+      srcCtx.fillRect(10, H-30, 80, 25);
+      srcCtx.fillStyle = '#ffffff';
+      srcCtx.font = 'bold 16px sans-serif';
+      srcCtx.textAlign = 'left'; srcCtx.textBaseline = 'bottom';
+      srcCtx.fillText('Frame ' + f, 14, H-10);
+      var frame = new VideoFrame(src, { timestamp: Math.round(f * 1e6/FPS), duration: Math.round(1e6/FPS) });
+      encoder.encode(frame, { keyFrame: f === 0 || f % 10 === 0 });
+      frame.close();
+    }
+    await encoder.flush(); encoder.close();
+
+    if (encErr) { log('roundTrip', 'Encoder error: ' + encErr, 'fail'); return; }
+    log('roundTrip', 'Encoded ' + chunks.length + ' chunks', 'pass');
+
+    var keyChunk = null;
+    for (var k = 0; k < chunks.length; k++) {
+      if (chunks[k].type === 'key') { keyChunk = chunks[k]; break; }
+    }
+    if (keyChunk) {
+      var nullRatio = 0;
+      for (var n = 0; n < keyChunk.data.length; n++) { if (keyChunk.data[n] === 0) nullRatio++; }
+      nullRatio /= keyChunk.data.length;
+      log('roundTrip', 'Keyframe: ' + keyChunk.data.length + ' bytes, null ratio: ' + (nullRatio*100).toFixed(1) + '%', nullRatio < 0.95 ? 'pass' : 'fail');
+    }
+
+    // Provide download link
+    if (output) {
+      await muxWrites;
+      await output.finalize();
+      var ext = isMp4 ? 'mp4' : 'webm';
+      var mime = isMp4 ? 'video/mp4' : 'video/webm';
+      var blob = new Blob([target.buffer], { type: mime });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = 'test-colorvideo.' + ext; a.textContent = '>>> DOWNLOAD test-colorvideo.' + ext + ' (' + (blob.size/1024).toFixed(1) + ' KB) <<<';
+      a.style.cssText = 'display:block;margin:8px 0;padding:8px 12px;background:#4a0;color:#111;font-weight:bold;text-decoration:none;border-radius:4px;';
+      el.appendChild(a);
+      log('roundTrip', ext.toUpperCase() + ' file ready: ' + (blob.size/1024).toFixed(1) + ' KB. Click the green download link above and play the file locally!', 'pass');
+    } else {
+      log('roundTrip', 'Mediabunny not available, cannot create downloadable file', 'warn');
+    }
+  } catch(e) {
+    log('roundTrip', 'FAILED: ' + e.message + '\n' + e.stack, 'fail');
+  }
+});
+
+// === 5. Real Video ===
+L('btn5').addEventListener('click', function() { L('file5').click(); });
+L('file5').addEventListener('change', async function() {
+  var el = L('realVideo');
+  el.textContent = '';
+  var file = L('file5').files[0];
+  if (!file) return;
+  log('realVideo', 'File: ' + file.name + ' (' + (file.size/1024/1024).toFixed(1) + ' MB, ' + file.type + ')');
+
+  try {
+    var videoEl = document.createElement('video');
+    videoEl.muted = true;
+    videoEl.src = URL.createObjectURL(file);
+    await new Promise(function(res, rej) { videoEl.onloadedmetadata = res; videoEl.onerror = rej; });
+    log('realVideo', 'Video: ' + videoEl.videoWidth + 'x' + videoEl.videoHeight + ', duration=' + videoEl.duration.toFixed(2) + 's', 'pass');
+
+    videoEl.currentTime = 0.5;
+    await new Promise(function(r) { videoEl.onseeked = r; setTimeout(r, 1000); });
+    await videoEl.play(); await new Promise(function(r) { setTimeout(r, 100); }); videoEl.pause();
+
+    // Draw frame to canvas
+    var cv = document.createElement('canvas');
+    cv.width = videoEl.videoWidth; cv.height = videoEl.videoHeight;
+    var cx = cv.getContext('2d');
+    cx.drawImage(videoEl, 0, 0);
+    URL.revokeObjectURL(videoEl.src);
+
+    var pxData = cx.getImageData(Math.floor(cv.width/2)-5, Math.floor(cv.height/2)-5, 10, 10);
+    var avgR = 0;
+    for (var i = 0; i < pxData.data.length; i += 4) avgR += pxData.data[i];
+    avgR /= 100;
+    log('realVideo', 'Center pixel avg R=' + (avgR).toFixed(0), avgR > 10 ? 'pass' : 'warn');
+
+    // Try OffscreenCanvas copy
+    var off = new OffscreenCanvas(cv.width, cv.height);
+    var offCtx = off.getContext('2d', { alpha: false });
+    offCtx.fillStyle = '#000000'; offCtx.fillRect(0, 0, cv.width, cv.height);
+    offCtx.drawImage(cv, 0, 0);
+    var offPx = offCtx.getImageData(Math.floor(cv.width/2)-5, Math.floor(cv.height/2)-5, 10, 10);
+    var offR = 0;
+    for (var j = 0; j < offPx.data.length; j += 4) offR += offPx.data[j];
+    offR /= 100;
+    log('realVideo', 'OffscreenCanvas copy pixel avg R=' + offR.toFixed(0), offR > 10 ? 'pass' : 'fail');
+
+    // Create VideoFrame and encode
+    var vf = new VideoFrame(off, { timestamp: 0, duration: 33333 });
+    log('realVideo', 'VideoFrame: format=' + vf.format + ' ' + vf.codedWidth + 'x' + vf.codedHeight, 'pass');
+
+    // Find encoder
+    var encCfg = null;
+    var tryList = [
+      {codec:'avc1.640028',avc:{format:'avc'}},
+      {codec:'avc1.42e01f',avc:{format:'avc'}},
+      {codec:'vp09.00.10.08'},
+      {codec:'vp8'}
+    ];
+    for (var ti = 0; ti < tryList.length && !encCfg; ti++) {
+      var tc = tryList[ti];
+      var bases2 = [
+        {codec:tc.codec, width:cv.width, height:cv.height, bitrate:5e6, framerate:30, ...tc},
+        {codec:tc.codec, width:cv.width, height:cv.height, bitrate:5e6, framerate:30, ...tc, hardwareAcceleration:'no-preference'},
+      ];
+      for (var bi = 0; bi < bases2.length && !encCfg; bi++) {
+        try {
+          var sr = await VideoEncoder.isConfigSupported(bases2[bi]);
+          if (sr.supported) { encCfg = Object.assign({}, bases2[bi], sr.config||{}); if (tc.avc && !encCfg.avc) encCfg.avc = tc.avc; }
+        } catch(e) {}
+      }
+    }
+    if (!encCfg) { log('realVideo', '✗ No supported encoder for ' + cv.width + 'x' + cv.height, 'fail'); vf.close(); return; }
+    log('realVideo', 'Using codec: ' + encCfg.codec, '');
+
+    var chunk5 = null, encErr5 = null;
+    var enc5 = new VideoEncoder({
+      output: function(c) { if (!chunk5) { chunk5 = new Uint8Array(c.byteLength); c.copyTo(chunk5); } },
+      error: function(e) { encErr5 = e.message; }
+    });
+    enc5.configure(encCfg);
+    enc5.encode(vf, { keyFrame: true });
+    await enc5.flush(); enc5.close(); vf.close();
+
+    if (encErr5) { log('realVideo', '✗ Encode error: ' + encErr5, 'fail'); return; }
+    if (!chunk5) { log('realVideo', '✗ No output from encoder!', 'fail'); return; }
+    log('realVideo', '✓ Encoded: ' + chunk5.length + ' bytes', 'pass');
+
+    var nc5 = 0;
+    for (var ni = 0; ni < chunk5.length; ni++) { if (chunk5[ni] === 0) nc5++; }
+    log('realVideo', 'Null byte ratio: ' + (nc5/chunk5.length*100).toFixed(1) + '%', nc5/chunk5.length > 0.95 ? 'fail' : 'pass');
+    log('realVideo', 'First 32 bytes: ' + Array.from(chunk5.slice(0,32)).map(function(b){return b.toString(16).padStart(2,'0')}).join(' '));
+
+  } catch(e) {
+    log('realVideo', 'FAILED: ' + e.message + '\n' + e.stack, 'fail');
+  }
+});
+</script>
+
+<div class="section">
+<h3>6. Worker Context Test (same as render pipeline)</h3>
+<div id="workerTest" class="log"></div>
+<button id="btn6">Run Worker Test</button>
+</div>
+
+<script>
+// === 6. Worker Context Test ===
+L('btn6').addEventListener('click', function() {
+  var el = L('workerTest');
+  el.textContent = '';
+  log('workerTest', 'Creating Web Worker...');
+  var workerCode = `
+    self.onmessage = async function(e) {
+      var msg = e.data;
+      try {
+        if (msg.type === 'test') {
+          var W = 320, H = 240;
+
+          // Test A: alpha:false canvas
+          self.postMessage({type:'log', text:'--- Worker: OffscreenCanvas alpha:false ---'});
+          var c1 = new OffscreenCanvas(W, H);
+          var ctx1 = c1.getContext('2d', { alpha: false });
+          ctx1.fillStyle = '#ff0000'; ctx1.fillRect(0, 0, W, H);
+          var p1 = ctx1.getImageData(W/2, H/2, 1, 1).data;
+          self.postMessage({type:'log', text:'alpha:false pixel: rgba(' + p1[0] + ',' + p1[1] + ',' + p1[2] + ',' + p1[3] + ')', cls: p1[0] > 200 ? 'pass' : 'fail'});
+
+          // Test B: alpha:true canvas
+          self.postMessage({type:'log', text:'--- Worker: OffscreenCanvas alpha:true ---'});
+          var c2 = new OffscreenCanvas(W, H);
+          var ctx2 = c2.getContext('2d');
+          ctx2.fillStyle = '#ff0000'; ctx2.fillRect(0, 0, W, H);
+          var p2 = ctx2.getImageData(W/2, H/2, 1, 1).data;
+          self.postMessage({type:'log', text:'alpha:true pixel: rgba(' + p2[0] + ',' + p2[1] + ',' + p2[2] + ',' + p2[3] + ')', cls: p2[0] > 200 ? 'pass' : 'fail'});
+
+          // Test C: transferToImageBitmap
+          self.postMessage({type:'log', text:'--- Worker: transferToImageBitmap ---'});
+          var c3 = new OffscreenCanvas(W, H);
+          var ctx3 = c3.getContext('2d', { alpha: false });
+          ctx3.fillStyle = '#00ff00'; ctx3.fillRect(0, 0, W, H);
+          try {
+            if (c3.transferToImageBitmap) {
+              var bm3 = c3.transferToImageBitmap();
+              self.postMessage({type:'log', text:'transferToImageBitmap: ' + bm3.width + 'x' + bm3.height, cls: 'pass'});
+              var c3b = new OffscreenCanvas(W, H);
+              var ctx3b = c3b.getContext('2d', { alpha: false });
+              ctx3b.drawImage(bm3, 0, 0);
+              var p3 = ctx3b.getImageData(W/2, H/2, 1, 1).data;
+              self.postMessage({type:'log', text:'Readback via drawImage(bm): rgba(' + p3[0] + ',' + p3[1] + ',' + p3[2] + ',' + p3[3] + ')', cls: p3[1] > 200 ? 'pass' : 'fail'});
+              bm3.close();
+            } else {
+              self.postMessage({type:'log', text:'transferToImageBitmap not available', cls: 'warn'});
+            }
+          } catch(e3) {
+            self.postMessage({type:'log', text:'transferToImageBitmap failed: ' + e3.message, cls: 'fail'});
+          }
+
+          // Test D: convertToBlob readback
+          self.postMessage({type:'log', text:'--- Worker: convertToBlob ---'});
+          var c4 = new OffscreenCanvas(W, H);
+          var ctx4 = c4.getContext('2d', { alpha: false });
+          ctx4.fillStyle = '#0000ff'; ctx4.fillRect(0, 0, W, H);
+          try {
+            if (c4.convertToBlob) {
+              var blob4 = await c4.convertToBlob({ type: 'image/png' });
+              self.postMessage({type:'log', text:'convertToBlob: ' + blob4.size + ' bytes', cls: blob4.size > 100 ? 'pass' : 'fail'});
+              var ib4 = await createImageBitmap(blob4);
+              var c4b = new OffscreenCanvas(W, H);
+              var ctx4b = c4b.getContext('2d', { alpha: false });
+              ctx4b.drawImage(ib4, 0, 0);
+              var p4 = ctx4b.getImageData(W/2, H/2, 1, 1).data;
+              self.postMessage({type:'log', text:'Blob round-trip pixel: rgba(' + p4[0] + ',' + p4[1] + ',' + p4[2] + ',' + p4[3] + ')', cls: p4[2] > 200 ? 'pass' : 'fail'});
+              ib4.close();
+            } else {
+              self.postMessage({type:'log', text:'convertToBlob not available', cls: 'warn'});
+            }
+          } catch(e4) {
+            self.postMessage({type:'log', text:'convertToBlob failed: ' + e4.message, cls: 'fail'});
+          }
+
+          // Test E: VideoFrame from canvas → encode → decode
+          self.postMessage({type:'log', text:'--- Worker: Encode → Decode round-trip ---'});
+          var c5 = new OffscreenCanvas(W, H);
+          var ctx5 = c5.getContext('2d', { alpha: false });
+          ctx5.fillStyle = '#ffff00'; ctx5.fillRect(0, 0, W, H);
+          var vf5p = ctx5.getImageData(W/2, H/2, 1, 1).data;
+          self.postMessage({type:'log', text:'Canvas before encode: rgba(' + vf5p[0] + ',' + vf5p[1] + ',' + vf5p[2] + ',' + vf5p[3] + ')'});
+
+          var encCfg = null;
+          var tryList = [
+            {codec:'avc1.640028',avc:{format:'avc'}},
+            {codec:'avc1.42e01f',avc:{format:'avc'}},
+            {codec:'vp09.00.10.08'},
+            {codec:'vp8'}
+          ];
+          for (var ti = 0; ti < tryList.length && !encCfg; ti++) {
+            var bases = [
+              Object.assign({}, tryList[ti], {width:W, height:H, bitrate:2e6, framerate:30}),
+              Object.assign({}, tryList[ti], {width:W, height:H, bitrate:2e6, framerate:30, hardwareAcceleration:'no-preference'}),
+            ];
+            for (var bi = 0; bi < bases.length && !encCfg; bi++) {
+              try {
+                if ('isConfigSupported' in VideoEncoder) {
+                  var sr = await VideoEncoder.isConfigSupported(bases[bi]);
+                  if (sr.supported) { encCfg = Object.assign({}, bases[bi], sr.config || {}); if (tryList[ti].avc && !encCfg.avc) encCfg.avc = tryList[ti].avc; }
+                } else { encCfg = bases[bi]; }
+              } catch(e) {}
+            }
+          }
+          if (!encCfg) { self.postMessage({type:'log', text:'No supported encoder!', cls:'fail'}); self.postMessage({type:'done'}); return; }
+          self.postMessage({type:'log', text:'Using codec: ' + encCfg.codec + (encCfg.avc ? ' avc=' + JSON.stringify(encCfg.avc) : ''), cls:'pass'});
+
+          var encChunk = null, encErrW = null;
+          var enc = new VideoEncoder({
+            output: function(c) { if (!encChunk) { encChunk = new Uint8Array(c.byteLength); c.copyTo(encChunk); } },
+            error: function(e) { encErrW = e.message; }
+          });
+          enc.configure(encCfg);
+          var vf5 = new VideoFrame(c5, { timestamp: 0, duration: 33333 });
+          enc.encode(vf5, { keyFrame: true });
+          await enc.flush(); enc.close(); vf5.close();
+          if (encErrW) { self.postMessage({type:'log', text:'Encode error: ' + encErrW, cls:'fail'}); self.postMessage({type:'done'}); return; }
+          if (!encChunk) { self.postMessage({type:'log', text:'No encoded output!', cls:'fail'}); self.postMessage({type:'done'}); return; }
+          self.postMessage({type:'log', text:'Encoded ' + encChunk.length + ' bytes', cls: 'pass'});
+
+          // Decode
+          var decFrame = null, decErr = null;
+          var dec = new VideoDecoder({
+            output: function(f) { if (!decFrame) decFrame = f; else f.close(); },
+            error: function(e) { decErr = e.message; }
+          });
+          dec.configure({ codec: encCfg.codec, codedWidth: W, codedHeight: H, description: encCfg.avc ? undefined : undefined });
+          dec.decode(new EncodedVideoChunk({ type: 'key', timestamp: 0, duration: 33333, data: encChunk }));
+          await dec.flush(); dec.close();
+          if (decErr) { self.postMessage({type:'log', text:'Decode error: ' + decErr, cls:'fail'}); self.postMessage({type:'done'}); return; }
+          if (!decFrame) { self.postMessage({type:'log', text:'No decoded frame!', cls:'fail'}); self.postMessage({type:'done'}); return; }
+          self.postMessage({type:'log', text:'Decoded: ' + decFrame.codedWidth + 'x' + decFrame.codedHeight + ' fmt=' + decFrame.format, cls:'pass'});
+
+          // Try readback via createImageBitmap
+          try {
+            var bm5 = await createImageBitmap(decFrame);
+            var c5b = new OffscreenCanvas(decFrame.codedWidth, decFrame.codedHeight);
+            var ctx5b = c5b.getContext('2d', { alpha: false });
+            ctx5b.drawImage(bm5, 0, 0);
+            var p5 = ctx5b.getImageData(W/2-4, H/2-4, 8, 8);
+            var r5 = 0; for (var i5 = 0; i5 < p5.data.length; i5 += 4) r5 += p5.data[i5]; r5 /= 16;
+            self.postMessage({type:'log', text:'Decoded pixel R avg = ' + r5.toFixed(0) + ' (expect ~255 for yellow)', cls: r5 > 100 ? 'pass' : 'fail'});
+            bm5.close();
+          } catch(e5b) {
+            self.postMessage({type:'log', text:'createImageBitmap(decoded) failed: ' + e5b.message, cls:'fail'});
+          }
+          decFrame.close();
+
+          self.postMessage({type:'done'});
+        }
+      } catch(err) {
+        self.postMessage({type:'log', text:'Worker ERROR: ' + err.message + '\\n' + err.stack, cls:'fail'});
+        self.postMessage({type:'done'});
+      }
+    };
+  `;
+  var blob = new Blob([workerCode], {type: 'application/javascript'});
+  var workerUrl = URL.createObjectURL(blob);
+  var worker = new Worker(workerUrl);
+  worker.onmessage = function(e) {
+    if (e.data.type === 'log') {
+      log('workerTest', e.data.text, e.data.cls || '');
+    } else if (e.data.type === 'done') {
+      log('workerTest', '--- Worker test complete ---', 'pass');
+      worker.terminate();
+      URL.revokeObjectURL(workerUrl);
+    }
+  };
+  worker.onerror = function(e) {
+    log('workerTest', 'Worker error: ' + e.message, 'fail');
+  };
+  log('workerTest', 'Sending test command to worker...');
+  worker.postMessage({type: 'test'});
+});
+</script>
+</body>
+</html>
